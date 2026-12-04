@@ -117,7 +117,7 @@ if st.session_state.data is not None:
         # Step 2: Core Clustering Methodologies
         page = st.sidebar.radio(
             "Clustering Pages",
-            ["A. LCA (Gold Standard)", "B. Distance-Based (K-Modes)", "Model Comparison"],
+            ["A. Latent Class Analysis (LCA)", "B. Distance-Based (K-Modes)", "Model Comparison"],
             label_visibility="collapsed"
         )
     elif section == "📈 Profiling":
@@ -196,10 +196,9 @@ elif section == "🔬 Preprocessing":
         st.caption("Collinearity inspection for binary deprivation indicators")
 
         st.info("""
-        **Why Tetrachoric Correlation?**
-        Standard Pearson correlation is inappropriate for binary data. Tetrachoric correlation
-        estimates the Pearson correlation between two latent continuous variables that underlie
-        the observed binary data. Use this to identify redundant indicators (ρ > 0.9).
+        **Tetrachoric correlation** estimates the correlation between the continuous latent
+        variables assumed to underlie two binary indicators. Pearson correlation on 0/1 data
+        understates these associations. Indicator pairs with ρ > 0.9 are likely redundant.
         """)
 
         selected_binary = st.multiselect(
@@ -243,10 +242,9 @@ elif section == "🔬 Preprocessing":
         st.caption("Dimensionality reduction for categorical data (analogue of PCA)")
 
         st.info("""
-        **Why MCA instead of PCA?**
-        PCA assumes continuous data. MCA projects binary/categorical data into a continuous
-        low-dimensional Euclidean space. This helps visualize the "poverty landscape" and
-        identify if Maqasid variables load onto the same dimensions as material deprivation.
+        **MCA** is the counterpart of PCA for categorical data: it maps the binary indicators
+        onto a few continuous dimensions. The map shows how households spread out and whether
+        the Maqasid indicators load on the same dimensions as material deprivation.
         """)
 
         selected_mca = st.multiselect(
@@ -306,12 +304,11 @@ elif section == "🔬 Preprocessing":
 
     elif page == "3. Feature Selection":
         st.title("Step 3: Feature Selection for Clustering")
-        st.caption("Select orthogonal features based on tetrachoric correlation analysis")
+        st.caption("Drop redundant indicators using tetrachoric correlations")
 
         st.info("""
-        **Feature Selection Rationale:**
-        Highly correlated indicators (ρ > 0.9) represent the same latent deprivation.
-        Remove redundant features to ensure orthogonality and improve clustering quality.
+        Indicators with tetrachoric ρ > 0.9 measure much the same deprivation. Keeping both
+        gives that deprivation double weight in the clustering, so drop one from each pair.
         """)
 
         if len(binary_cols) >= 2:
@@ -378,16 +375,16 @@ elif section == "📊 Clustering":
         st.stop()
 
     # -------------------------------------------------------------------------
-    # A. LCA (GOLD STANDARD) PAGE
+    # A. LATENT CLASS ANALYSIS PAGE
     # -------------------------------------------------------------------------
-    if page == "A. LCA (Gold Standard)":
+    if page == "A. Latent Class Analysis (LCA)":
         st.title("Latent Class Analysis - Model Selection")
         st.caption("Determine optimal number of latent classes using BIC/AIC criteria")
 
         st.info("""
-        **Latent Class Analysis (LCA)** is the gold standard for clustering binary/categorical survey data.
-        It assumes observed responses are independent conditional on latent class membership.
-        Use BIC to select the optimal number of classes (lower = better).
+        **Latent class analysis (LCA)** is a model-based method for clustering binary and
+        categorical survey data. It assumes responses are independent within each latent class.
+        Choose the number of classes with the lowest BIC.
         """)
 
         col1, col2 = st.columns([1, 3])
@@ -557,7 +554,7 @@ elif section == "📊 Clustering":
             min_samples_values = []
 
             run_batch = st.button(
-                "🚀 Run All Experiments",
+                "Run All Experiments",
                 type="primary",
                 use_container_width=True
             )
@@ -757,9 +754,9 @@ elif section == "📈 Profiling":
         st.caption("P(Deprived | Cluster) - Probability of deprivation for each indicator by cluster")
 
         st.info("""
-        **Item Response Probabilities** show the probability that a household in each cluster
-        is deprived in each indicator. Higher values (darker red) indicate higher deprivation rates.
-        This is the foundation of cluster interpretation in LCA.
+        **Item response probabilities** are the share of households in each cluster that are
+        deprived on each indicator; darker red means a higher rate. In LCA, clusters are
+        interpreted mainly from this table.
         """)
 
         with st.spinner("Calculating item response probabilities..."):
@@ -802,12 +799,12 @@ elif section == "📈 Profiling":
         st.caption("RR = P(Deprived | Cluster) / P(Deprived | Population)")
 
         st.info("""
-        **Relative Risk Ratios** compare cluster-specific deprivation rates to the population average:
-        - **RR > 1**: Cluster has HIGHER deprivation than population average (risk factor)
-        - **RR = 1**: Same as population average
-        - **RR < 1**: Cluster has LOWER deprivation than population average (protective factor)
+        **Relative risk ratios** divide each cluster's deprivation rate by the rate in the whole sample:
+        - RR > 1: the cluster is more deprived on this indicator than the sample average
+        - RR = 1: same as the sample average
+        - RR < 1: the cluster is less deprived than the sample average
 
-        Values > 1.5 or < 0.67 are typically considered meaningful.
+        Ratios above 1.5 or below 0.67 are usually treated as meaningful.
         """)
 
         with st.spinner("Calculating relative risk ratios..."):
@@ -869,9 +866,8 @@ elif section == "📈 Profiling":
         st.caption("Automated cluster interpretation and naming")
 
         st.info("""
-        **Poverty Archetypes** provide interpretable names for each cluster based on
-        their deprivation profiles. This helps translate statistical clusters into
-        meaningful policy-relevant categories.
+        Each cluster gets a descriptive name from its deprivation profile, so the groups
+        can be discussed as policy categories rather than cluster numbers.
         """)
 
         with st.spinner("Generating cluster profiles..."):
@@ -956,16 +952,16 @@ elif section == "✓ Validation":
         st.caption("Measuring cluster reproducibility using Adjusted Rand Index")
 
         st.info("""
-        **Bootstrap Stability** tests if clusters are reproducible by:
-        1. Resampling the data multiple times (with replacement)
-        2. Re-clustering each bootstrap sample
-        3. Measuring agreement with original clusters using Adjusted Rand Index (ARI)
+        **Bootstrap stability** checks whether the clusters reappear when the data changes slightly:
+        1. Resample households with replacement
+        2. Re-cluster each bootstrap sample
+        3. Compare the new labels with the original ones using the adjusted Rand index (ARI)
 
-        **Interpretation:**
-        - ARI > 0.9: Excellent stability (highly reproducible)
-        - ARI > 0.7: Good stability (publishable results)
-        - ARI > 0.5: Fair stability (interpret with caution)
-        - ARI < 0.5: Poor stability (unstable clusters)
+        Reading the mean ARI:
+        - above 0.9: very stable
+        - 0.7 to 0.9: stable
+        - 0.5 to 0.7: moderately stable; interpret with caution
+        - below 0.5: unstable
         """)
 
         col1, col2 = st.columns([1, 2])
@@ -1038,19 +1034,19 @@ elif section == "✓ Validation":
                 # Summary interpretation
                 if stability['is_stable']:
                     st.success(f"""
-                    **Clusters are STABLE** (Mean ARI = {stability['mean_ari']:.3f})
+                    **Clusters are stable** (mean ARI = {stability['mean_ari']:.3f})
 
-                    Your clustering results are reproducible and reliable for publication.
-                    The clusters represent genuine structure in the data.
+                    The same partition reappears across bootstrap samples, so the clusters
+                    are unlikely to be an artefact of this particular sample.
                     """)
                 else:
                     st.warning(f"""
-                    **Clusters may be UNSTABLE** (Mean ARI = {stability['mean_ari']:.3f})
+                    **Clusters may be unstable** (mean ARI = {stability['mean_ari']:.3f})
 
-                    Consider:
-                    - Using a different number of clusters
-                    - Trying a different clustering algorithm
-                    - Checking for outliers or data quality issues
+                    Options to try:
+                    - a different number of clusters
+                    - a different clustering method
+                    - checking for outliers or data-quality problems
                     """)
 
     # -------------------------------------------------------------------------
@@ -1061,14 +1057,12 @@ elif section == "✓ Validation":
         st.caption("Comparing clusters with known external variables")
 
         st.info("""
-        **External Validation** tests if clusters are meaningfully related to known variables
-        (e.g., Urban/Rural, Region, Income quintile). This helps validate that clusters
-        capture real-world distinctions.
+        **External validation** compares the clusters with a variable that was not used to build
+        them, such as urban/rural stratum, region or income quintile.
 
-        **Metrics:**
-        - **Chi-Square Test**: Tests if cluster × external variable association is statistically significant
-        - **Cramer's V**: Effect size measure (0.1 = small, 0.3 = medium, 0.5 = large)
-        - **Normalized Mutual Information**: Information-theoretic measure of association
+        - **Chi-square test**: whether cluster membership and the external variable are associated
+        - **Cramér's V**: strength of that association (0.1 small, 0.3 medium, 0.5 large)
+        - **Normalized mutual information (NMI)**: shared information between the two labelings, from 0 to 1
         """)
 
         col1, col2 = st.columns([1, 2])
@@ -1140,7 +1134,7 @@ elif section == "✓ Validation":
     # -------------------------------------------------------------------------
     elif page == "Summary Report":
         st.title("Validation Summary Report")
-        st.caption("Comprehensive overview of clustering quality")
+        st.caption("Overview of clustering quality")
 
         # Cluster overview
         st.subheader("Cluster Overview")
@@ -1198,13 +1192,13 @@ elif section == "✓ Validation":
         st.subheader("Recommendations")
 
         st.markdown("""
-        **Next Steps for Publication-Ready Analysis:**
+        **Remaining checks:**
 
-        1. **Bootstrap Stability**: Run bootstrap analysis to confirm cluster reproducibility (target ARI > 0.7)
-        2. **External Validation**: Cross-tabulate with known variables (Urban/Rural, Region)
-        3. **Profile Interpretation**: Examine Item Response Probabilities and Relative Risk Ratios
-        4. **Sensitivity Analysis**: Test different numbers of clusters using BIC/AIC
-        5. **Documentation**: Record all parameter choices and random seeds for reproducibility
+        1. **Bootstrap stability**: confirm the clusters reappear across resamples (mean ARI above 0.7)
+        2. **External validation**: cross-tabulate the clusters with urban/rural stratum or region
+        3. **Profiles**: read the item response probabilities and relative risk ratios for each cluster
+        4. **Sensitivity**: compare neighbouring numbers of clusters by BIC/AIC
+        5. **Record keeping**: note the parameters and random seeds used
         """)
 
 # =============================================================================

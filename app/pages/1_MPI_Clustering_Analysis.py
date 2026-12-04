@@ -5,10 +5,11 @@ Experimental design for clustering binary/categorical deprivation data from
 the Multidimensional Poverty Index (MPI) survey.
 
 The page follows four phases:
-- Phase 1: Data Audit & Mathematical Representation
-- Phase 2: Defining Similarity in Discrete Space
-- Phase 3: Experimental Models (K-Modes, LCA, HAC, Spectral)
-- Phase 4: Evaluation & Benchmarking Strategy
+- Phase 1: Data audit (binary matrix, tetrachoric correlation, feature selection)
+- Phase 2: Distance metrics for binary data (Jaccard, Hamming, Dice)
+- Phase 3: Clustering models (K-Modes, LCA, hierarchical clustering on MCA,
+  model comparison, genetic-algorithm search)
+- Phase 4: Validation (bootstrap stability, external validation, cluster profiles)
 """
 
 import streamlit as st
@@ -201,57 +202,54 @@ if phase == "Overview":
 
     st.markdown("""
     ---
-    ### Research Context: Why This Matters for Zakat
+    ### Context
 
-    Since we are dealing with **Zakat eligibility**, the stakes are incredibly high. We are not just
-    optimizing a business metric; we are trying to mathematically ensure justice (*'Adl*) in distribution.
-    If our model is wrong, a deserving family might be excluded, or funds might be misallocated.
-
-    Because of this, standard "out-of-the-box" approaches like **K-Means are dangerous here**. We need
-    methods that respect the specific nature of our data (binary "Yes/No" checklists) and the
-    **Maqasid Syariah** framework embedded in our variables.
+    The clusters are meant to inform zakat eligibility and the type of assistance offered, so a
+    misleading clustering has a direct cost: an eligible household could be missed, or funds could
+    go to the wrong kind of aid. The methods below were chosen for the structure of this data: binary
+    yes/no deprivation indicators grouped under the **Maqasid Syariah** framework.
 
     ---
-    ### Why Standard Clustering Fails
+    ### Why not K-Means?
 
-    Standard geometric clustering (K-Means with Euclidean distance) is **mathematically invalid** for this data:
+    K-Means with Euclidean distance assumes continuous features, and these indicators are binary:
 
-    1. The "mean" of a binary vector is interpretable only as a probability, not a centroid location
-    2. Euclidean distance suffers from the curse of dimensionality in sparse binary spaces
-    3. The assumption of spherical clusters is violated
+    1. The mean of a binary column is a proportion, so a K-Means centroid does not describe any household
+    2. Euclidean distance between binary vectors is the square root of the number of mismatches: it takes few distinct values and counts a shared absence of deprivation the same as a shared deprivation
+    3. K-Means favours compact, spherical clusters, which there is no reason to expect here
 
     ---
-    ### Methodology Overview
+    ### Methodology overview
     """)
 
     col1, col2 = st.columns(2)
 
     with col1:
         st.markdown("""
-        #### Phase 1: The "Digital Checklist"
-        - Represent households as Deprivation Vectors
-        - Tetrachoric correlation analysis
-        - Feature group segregation
-        - Redundancy identification
+        #### Phase 1: Data audit
+        - Represent each household as a binary deprivation vector
+        - Tetrachoric correlations between indicators
+        - Grouping of indicators by domain
+        - Identification of redundant indicators
 
-        #### Phase 2: Measuring Similarity
-        - Jaccard Distance (asymmetric - ignores shared non-poverty)
-        - Hamming Distance (symmetric)
-        - Focus on shared *problems*, not shared wealth
+        #### Phase 2: Distance metrics
+        - Jaccard distance (asymmetric: ignores shared non-deprivation)
+        - Hamming distance (symmetric)
+        - Similarity based on shared deprivations, not on shared absence of deprivation
         """)
 
     with col2:
         st.markdown("""
-        #### Phase 3: Finding Hidden Groups
-        - **Model A**: K-Modes (interpretable archetypes)
-        - **Model B**: LCA (probability of membership)
-        - **Model C**: Hierarchical + MCA
+        #### Phase 3: Clustering models
+        - **Model A**: K-Modes (cluster centres are actual 0/1 profiles)
+        - **Model B**: LCA (probability of class membership)
+        - **Model C**: Hierarchical clustering on MCA coordinates
 
-        #### Phase 4: The 'Adl Check
-        - Bootstrap Stability (ARI)
-        - External Validation (Cramer's V)
-        - Maqasid Syariah Profiling
-        - Tailored intervention recommendations
+        #### Phase 4: Validation
+        - Bootstrap stability (ARI)
+        - External validation (Cramér's V)
+        - Maqasid Syariah profiling
+        - Suggested intervention for each cluster
         """)
 
     # Summary table
@@ -266,12 +264,12 @@ if phase == "Overview":
             'K-Modes (not K-Means)',
             'Maqasid Profiling'
         ],
-        'Why We Chose It for Zakat': [
-            'Because poverty is a checklist of specific lacks, not a single average number.',
-            'Because we care about shared *problems*, not shared wealth.',
-            'Because it handles uncertainty and tells us the *probability* of a family being in a specific poverty category.',
-            'Because K-Means gives "0.5 toilets" - physically impossible. K-Modes gives interpretable archetypes.',
-            'To ensure the Zakat type (Cash vs. Education vs. Housing) matches the actual deficit.'
+        'Reason': [
+            'Poverty here is a set of specific deprivations; one averaged score hides which ones a household has.',
+            'Households count as similar when they share deprivations, not when they share the absence of them.',
+            'Gives each household a probability of belonging to each class, so uncertain cases are visible.',
+            'K-Means centres are averages such as "0.5 toilets"; K-Modes centres are actual 0/1 profiles.',
+            'Checks that the type of zakat assistance (cash, education, housing) matches the deprivation a cluster shows.'
         ]
     })
     st.dataframe(summary_data, use_container_width=True, hide_index=True)
@@ -317,8 +315,8 @@ if phase == "Overview":
 # PHASE 1: DATA AUDIT
 # =============================================================================
 elif phase == "Phase 1: Data Audit":
-    st.title("Phase 1: Data Audit & Mathematical Representation")
-    st.caption("Formalizing the input space and analyzing feature correlations")
+    st.title("Phase 1: Data Audit")
+    st.caption("Binary representation of the indicators and their correlations")
 
     # Sub-navigation
     audit_section = st.radio(
@@ -334,28 +332,27 @@ elif phase == "Phase 1: Data Audit":
 
     # -------------------------------------------------------------------------
     if audit_section == "1.1 Binary Matrix":
-        st.subheader("1.1 The 'Digital Checklist' - Binary Matrix Reconstruction")
+        st.subheader("1.1 Binary Deprivation Matrix")
 
         st.info("""
-        **What is a Deprivation Vector?**
+        **Deprivation vectors**
 
-        Our dataset contains variables like Income < PGK, No Waste Collection, and Preservation of Intellect.
-        These are **Binary Variables**. A household either *is* deprived (1) or *is not* deprived (0).
+        Indicators such as income below the poverty line (PGK), no waste collection and the Maqasid
+        intellect indicator are binary: a household is either deprived (1) or not deprived (0).
 
-        We represent every household as a "Deprivation Vector":
-        - **Household A:** `[1, 0, 1, ...]` (Poor Income, Good Toilet, No Internet...)
+        Each household is therefore a vector of 0s and 1s, for example
+        - **Household A:** `[1, 0, 1, ...]` (income below PGK, has a toilet, no internet, ...)
         """)
 
         with st.expander("Why not just average these into a single Poverty Score?", expanded=False):
             st.warning("""
-            **The Trap:** You might be tempted to average these 0s and 1s to get a "Poverty Score" immediately.
+            Averaging the 0s and 1s into a single poverty score loses the type of deprivation.
 
-            **The Risk:** If Family X lacks **Food** but has a **Phone**, and Family Y has **Food** but no **Phone**,
-            their "average score" might be the same. But for Zakat, Family X (starving) is critically different
-            from Family Y (disconnected).
+            If family X lacks **food** but has a **phone**, and family Y has **food** but no **phone**, both can
+            get the same score. For zakat they are very different cases: X is food insecure, Y is not connected.
 
-            **The Fix:** We keep the data as *vectors* (patterns) rather than smashing them into a single
-            average score too early. This preserves the *type* of poverty.
+            The data is therefore kept as vectors (patterns of deprivation), and the clustering works on those
+            patterns rather than on a score computed too early.
             """)
 
         # Show binary matrix preview
@@ -422,12 +419,12 @@ elif phase == "Phase 1: Data Audit":
         st.subheader("1.2 Tetrachoric Correlation Analysis")
 
         st.info("""
-        **Why Tetrachoric Correlation?**
+        **Why tetrachoric correlation?**
 
-        Pearson correlation is inappropriate for binary data. Tetrachoric correlation
-        estimates the correlation between two latent continuous variables that underlie
-        the observed binary responses. High correlations (|r| > 0.9) indicate redundant
-        indicators that should be removed before clustering.
+        Pearson correlation understates the association between binary variables. Tetrachoric
+        correlation estimates the correlation between the continuous latent variables assumed to
+        underlie each pair of binary indicators. Pairs with |r| > 0.9 are close to redundant, and one
+        indicator from each pair should be dropped before clustering.
         """)
 
         # Select variables
@@ -476,11 +473,11 @@ elif phase == "Phase 1: Data Audit":
         st.subheader("1.3 Feature Selection for Clustering")
 
         st.info("""
-        **Selection Criteria:**
+        **Selection criteria:**
 
-        1. Remove features with correlation > 0.9 (redundant information)
-        2. Remove features with near-zero variance (no discriminating power)
-        3. Balance representation across feature domains
+        1. Drop one indicator from each pair with correlation > 0.9 (redundant information)
+        2. Drop indicators with near-zero variance (they cannot separate households)
+        3. Keep every indicator domain represented
         """)
 
         # Compute redundancy
@@ -523,8 +520,8 @@ elif phase == "Phase 1: Data Audit":
 # PHASE 2: DISTANCE METRICS
 # =============================================================================
 elif phase == "Phase 2: Distance Metrics":
-    st.title("Phase 2: Measuring Similarity - The 'Symptom' Match")
-    st.caption("Why Jaccard Distance is critical for Zakat eligibility")
+    st.title("Phase 2: Distance Metrics for Binary Data")
+    st.caption("Why Jaccard distance suits deprivation indicators")
 
     # Get binary data
     binary_cols = [col for col in ALL_INDICATORS if col in df.columns]
@@ -532,94 +529,81 @@ elif phase == "Phase 2: Distance Metrics":
     X_array = X_binary.values.astype(float)
 
     st.info("""
-    **Core Insight:** To cluster people, we have to measure how "close" Household A is to Household B.
-    For Zakat, we don't care about clustering the non-poor. We care about the **presence of deprivation**.
+    Clustering needs a measure of how close household A is to household B. For zakat, what matters
+    is which **deprivations** two households share; similarity between non-deprived households is of
+    little use.
     """)
 
     # Educational example - Hospital Triage Analogy
-    with st.expander("The Hospital Triage Analogy - Why We Ignore the Non-Poor", expanded=True):
+    with st.expander("Why shared non-deprivation is ignored", expanded=True):
         st.markdown("""
-        This is a crucial concept in **Unbalanced Data Analytics**. We use an analogy from emergency
-        medicine, which shares the same "triage" philosophy as Zakat distribution.
+        Poverty indicators are unbalanced: most households are not deprived on most indicators. An
+        analogy from emergency triage shows why that matters.
 
-        ---
-
-        **Imagine running a busy hospital emergency room:**
-
-        - **Patient A** is healthy. No fever, no broken bones, no pain.
-        - **Patient B** is also healthy. No fever, no broken bones, no pain.
+        - **Patient A** has no symptoms.
+        - **Patient B** has no symptoms.
         - **Patient C** has a broken leg.
-        - **Patient D** has a heart attack.
+        - **Patient D** has had a heart attack.
 
-        If we use a standard clustering algorithm that treats "Health" and "Sickness" as equally important,
-        the computer would look at Patient A and Patient B and say:
+        A similarity measure that counts matching absences rates A and B as identical, since they match
+        on every symptom, so they form the tightest cluster in the data. That cluster is of no use to the
+        emergency room, which needs to tell C (orthopaedics) apart from D (cardiology).
 
-        > *"Wow! Patient A and Patient B are 100% identical! They match on every single symptom (having none).
-        > This is the strongest cluster in the dataset!"*
-
-        **Why is this useless?**
-
-        Because the hospital's goal is not to identify healthy people. We don't need a "Cluster of Healthy People"
-        to assign a doctor to. We need to distinguish Patient C (Orthopedics) from Patient D (Cardiology).
-
-        **In Zakat, the "Non-Poor" are the healthy patients.** If we treat "Not Poor" (0) as a similarity trait,
-        our algorithm will spend most of its energy discovering that rich people are rich, which is a waste of
-        time and distorts the math.
+        **Non-deprived households are the healthy patients.** If "not deprived" (0) counts as a shared
+        trait, much of the clustering effort goes into grouping households without deprivations, and the
+        differences between deprived households get less weight.
         """)
 
     # Mathematical explanation
-    with st.expander("The Mathematical Explanation - The 'Sparse Data' Problem", expanded=False):
+    with st.expander("Worked example: symmetric vs. asymmetric similarity", expanded=False):
         st.markdown("""
-        Let's look at the actual math of why this happens using hypothetical households:
+        Four hypothetical households on five indicators:
 
-        - **Household Rich 1:** `[0, 0, 0, 0, 0]` (No deprivations)
-        - **Household Rich 2:** `[0, 0, 0, 0, 0]` (No deprivations)
-        - **Household Poor A:** `[1, 1, 0, 0, 0]` (Lacks Food, Lacks Income)
-        - **Household Poor B:** `[0, 0, 1, 1, 0]` (Lacks Education, Lacks Internet)
-
-        ---
-
-        #### Scenario 1: Using "Symmetric" Similarity (Standard Approach)
-
-        This approach counts **everything** that matches, whether it's a 1 or a 0.
-
-        - **Rich 1 vs. Rich 2:** They match on 5 out of 5 items. **100% Similarity.**
-        - **Poor A vs. Poor B:** They match on 1 item (the last zero). **20% Similarity.**
-
-        **Result:** The algorithm sees the Rich households as the most "important" and "tight" cluster.
-        The Poor households look like noise because they are different from each other.
-        The model essentially says, *"I found a huge group of people who are fine!"*
+        - **Non-deprived 1:** `[0, 0, 0, 0, 0]`
+        - **Non-deprived 2:** `[0, 0, 0, 0, 0]`
+        - **Deprived A:** `[1, 1, 0, 0, 0]` (lacks food, lacks income)
+        - **Deprived B:** `[0, 0, 1, 1, 0]` (lacks education, lacks internet)
 
         ---
 
-        #### Scenario 2: Using "Asymmetric" Similarity (Jaccard Approach)
+        #### Symmetric similarity (simple matching)
 
-        This approach **ignores** the 0-0 matches. It asks: *"Out of the problems they HAVE, how many do they SHARE?"*
+        Counts every match, whether 1-1 or 0-0.
 
-        - **Rich 1 vs. Rich 2:** They have 0 problems. They share 0 problems. **Undefined/Irrelevant.** The algorithm ignores them.
-        - **Poor A vs. Poor B:** They have distinct problems. The algorithm sees them as **distinct types of poverty**.
+        - **Non-deprived 1 vs. 2:** 5 of 5 positions match, **similarity 1.0**
+        - **Deprived A vs. B:** 1 of 5 positions match (the last 0), **similarity 0.2**
 
-        **Result:** The algorithm forces itself to look *only* at the people with 1s (Deprivation).
-        It ignores the massive "background noise" of the non-poor.
+        The two non-deprived households form the tightest pair, and the deprived households look like
+        scattered noise because they differ from each other.
 
         ---
 
-        #### The Zakat Implication
+        #### Asymmetric similarity (Jaccard)
 
-        If we don't ignore the non-poor (the 0-0 matches), two risks emerge:
+        Ignores 0-0 matches and asks: of the deprivations either household has, what share do they have in common?
 
-        1. **The "Average" Problem:** The sheer number of non-poor people (zeros) will drown out the signal
-           of the poor. The algorithm might group a "Hardcore Poor" family and a "Near Poor" family into one
-           big "Generally Poor" cluster just because they are both "Not Rich," missing the nuance that one
-           needs food and the other needs a laptop.
+        - **Non-deprived 1 vs. 2:** neither has a deprivation, so the Jaccard index is 0/0 and the pair carries no information.
+        - **Deprived A vs. B:** they share 0 of 4 deprivations, **similarity 0**: two different kinds of deprivation.
 
-        2. **Resource Allocation:** Zakat is about **specificity**. We need to know *why* someone is poor.
-           - If they are in a cluster defined by `Income=1`, they get cash (*Fakir/Miskin*).
-           - If they are in a cluster defined by `Debt=1`, they get debt relief (*Al-Gharimin*).
-           - If they are in a cluster defined by `Education=0` (Not deprived), we shouldn't waste scholarship funds on them.
+        Only the 1s (deprivations) drive the result, so the large number of non-deprived responses does not.
 
-        By "not caring about the non-poor," we are mathematically forcing the model to zoom in strictly on the
-        **deficits**, ensuring that every cluster we generate represents a specific **need** that Zakat can solve.
+        ---
+
+        #### What this means for zakat
+
+        If 0-0 matches count as similarity:
+
+        1. **Deprived households get merged.** The many zeros dominate, so a hardcore-poor household and a
+           near-poor household can land in one broad "generally poor" cluster although one needs food and
+           the other needs a laptop.
+
+        2. **Assistance cannot be matched to need.** Zakat assistance depends on why a household is poor:
+           - a cluster defined by `Income=1` points to cash assistance (*fakir/miskin*)
+           - a cluster defined by `Debt=1` points to debt relief (*al-gharimin*)
+           - a cluster with `Education=0` (not deprived) should not receive scholarship funds
+
+        Ignoring 0-0 matches keeps the model focused on deficits, so each cluster corresponds to a specific
+        need that zakat can address.
         """)
 
     # Distance metric explanations
@@ -627,121 +611,69 @@ elif phase == "Phase 2: Distance Metrics":
 
     with col1:
         st.markdown("""
-        #### Hamming Distance
-        **Symmetric metric**
+        #### Hamming distance
+        **Symmetric**
 
-        Counts the proportion of positions where two vectors differ.
+        Share of positions where two vectors differ.
 
-        **Use case:** When absence of deprivation (0-0) is equally informative as presence (1-1).
+        **Use when** a shared absence of deprivation (0-0) is as informative as a shared deprivation (1-1).
         """)
         st.latex(r"d_H(x_i, x_k) = \frac{1}{P}\sum_{j=1}^P |x_{ij} - x_{kj}|")
 
     with col2:
         st.markdown("""
-        #### Jaccard Dissimilarity
-        **Asymmetric metric**
+        #### Jaccard distance
+        **Asymmetric**
 
-        Focuses only on shared deprivations, ignoring mutual non-deprivations.
+        Uses only the deprivations at least one household has; shared non-deprivations are ignored.
 
-        **Use case:** Critical for poverty data where shared deprivations matter more.
+        **Use when** shared deprivations matter more than shared absences, as in poverty data.
         """)
         st.latex(r"d_J(x_i, x_k) = 1 - \frac{|M_{11}|}{|M_{01}| + |M_{10}| + |M_{11}|}")
 
     with col3:
         st.markdown("""
-        #### Dice Coefficient
-        **Asymmetric metric**
+        #### Dice distance
+        **Asymmetric**
 
-        Similar to Jaccard but weights shared deprivations more heavily.
+        Like Jaccard, but counts shared deprivations twice, so overlaps weigh more.
 
-        **Use case:** When emphasizing commonality over total presence.
+        **Use when** the overlap between deprivation sets should count for more than their total size.
         """)
         st.latex(r"d_D(x_i, x_k) = 1 - \frac{2|M_{11}|}{2|M_{11}| + |M_{01}| + |M_{10}|}")
 
     # Detailed Jaccard explanation
-    with st.expander("Deep Dive: Why Jaccard is Critical for Our Analysis", expanded=False):
+    with st.expander("How Jaccard treats 0-0 and 1-1 matches", expanded=False):
         st.markdown("""
-        This is the most critical mathematical concept in our entire research design.
-        If this point is misunderstood, the whole clustering experiment will fail to produce useful Zakat categories.
+        **Coding.** In this dataset 0 means not deprived (has a toilet, income, food) and 1 means deprived
+        (no toilet, no income, no food). In many datasets the two values of a binary variable are
+        symmetric, like two colours. Here they are not: a 0 says there is no problem in that area, and a 1
+        says there is.
 
         ---
 
-        ### 1. The Data Definition (The Trap)
-
-        In our dataset, the variables are coded like this:
-
-        - **0 = "Okay"** (Has toilet, has income, has food).
-        - **1 = "Deprived"** (No toilet, no income, no food).
-
-        In a normal dataset (like clustering flowers or customers), "0" and "1" are just two different colors.
-        Being "Blue" (0) is just as important as being "Red" (1).
-
-        **But in poverty data, "0" is essentially "Nothing to see here."**
-
-        - A "0" means the family is fine in that area.
-        - A "1" means the family has a problem.
+        **0-0 matches.** Two well-off families, A and B, both have income, a toilet, food and internet:
+        `[0, 0, 0, 0]`. Euclidean distance or simple matching rates them identical (4 of 4 matches).
+        Because most households are not deprived on most indicators, 0-0 matches like this dominate the
+        similarity scores, and the algorithm spends its effort grouping families that do not need zakat.
 
         ---
 
-        ### 2. The "0-0 Match" (The False Positive)
-
-        When we say Jaccard **"ignores the 0-0 matches,"** we mean this scenario:
-
-        Imagine two wealthy families, **Family A** and **Family B**.
-
-        - **Family A:** Has Income (0), Has Toilet (0), Has Food (0), Has Internet (0). -> `[0, 0, 0, 0]`
-        - **Family B:** Has Income (0), Has Toilet (0), Has Food (0), Has Internet (0). -> `[0, 0, 0, 0]`
-
-        If we use a standard algorithm (like Euclidean distance or Simple Matching), it calculates:
-
-        > *"Wow! Family A and Family B match on 4 out of 4 items! They are 100% identical!
-        > This is the strongest cluster in the universe!"*
-
-        **The Problem:** We have just successfully clustered people who **do not need Zakat**.
-        The algorithm is wasting its energy finding similarities between people who are fine.
-        This "0-0 match" (matching on *not* having a problem) dominates the data because most people
-        are usually not deprived in everything.
+        **1-1 matches.** Two families, X and Y, both have no income (1), a toilet (0), no food (1) and
+        internet (0). Jaccard ignores the shared 0s (toilet, internet) and counts the shared 1s (no
+        income, no food), so X and Y are identical because they share the same deprivations.
 
         ---
 
-        ### 3. The "1-1 Match" (The Signal)
+        **Effect on the clusters.** Without Jaccard, a broad "generally poor" cluster can form that mixes
+        families lacking food with families lacking education, only because neither has all zeros. With
+        Jaccard, families are grouped by the specific deprivation they share:
 
-        When we say Jaccard **"focuses strictly on the 1-1 matches (shared suffering),"** we mean this:
+        - a cluster where everyone has `1` on **income** suggests cash assistance
+        - a cluster where everyone has `1` on **education** suggests scholarships
 
-        Imagine two struggling families, **Family X** and **Family Y**.
-
-        - **Family X:** No Income (1), Has Toilet (0), No Food (1), Has Internet (0).
-        - **Family Y:** No Income (1), Has Toilet (0), No Food (1), Has Internet (0).
-
-        **Jaccard Distance** looks at this and says:
-
-        > *"I see they both have Zeros (toilets/internet) - I will IGNORE that. I don't care about what they have.*
-        > *I see they both have Ones (No Income/No Food) - I will COUNT that.*
-        > *Conclusion: These families are identical because they share the same specific pain."*
-
-        ---
-
-        ### 4. The "Specific Needs" (The Zakat Application)
-
-        If we didn't use Jaccard, we might get a cluster called **"The Generally Poor."**
-
-        - It would include people who lack Food (`1`) and people who lack Education (`1`) mixed together,
-          simply because they are "Not Rich" (they don't have `0`s everywhere).
-
-        By using Jaccard, we force the math to only group people if they match on the **specific problem**:
-
-        - **Cluster A:** Everyone here matches because they all have `1` on **Income**. -> *Remedy: Cash Zakat.*
-        - **Cluster B:** Everyone here matches because they all have `1` on **Education**. -> *Remedy: Scholarship Zakat.*
-
-        ---
-
-        ### Summary
-
-        - **Standard Math:** "You are both similar because you both own shoes." (Useless for Zakat).
-        - **Jaccard Math:** "You are both similar because you both have a broken leg." (Useful for Zakat).
-
-        **We use Jaccard because Zakat is a hospital for society; we classify patients by their injuries,
-        not by the organs that are healthy.**
+        In short, simple matching calls two families similar because both own shoes; Jaccard calls them
+        similar because both have a broken leg.
         """)
 
     st.divider()
@@ -827,18 +759,18 @@ elif phase == "Phase 2: Distance Metrics":
 
     st.markdown("""
     ---
-    **Recommendation:** For MPI deprivation data, **Jaccard distance** is preferred because:
-    - It ignores mutual non-deprivations (both households NOT having internet is less informative)
-    - It emphasizes shared deprivation patterns
-    - It handles the asymmetric nature of poverty indicators
+    **Recommendation:** use **Jaccard distance** for the MPI deprivation data, because it
+    - ignores mutual non-deprivation (two households that both have internet say little about each other)
+    - is driven by shared deprivation patterns
+    - matches the asymmetric meaning of 0 and 1 in poverty indicators
     """)
 
 # =============================================================================
 # PHASE 3: CLUSTERING MODELS
 # =============================================================================
 elif phase == "Phase 3: Clustering Models":
-    st.title("Phase 3: Finding the Hidden Groups")
-    st.caption("Discovering 'Profiles of Poverty' using appropriate algorithms")
+    st.title("Phase 3: Clustering Models")
+    st.caption("K-Modes, latent class analysis and hierarchical clustering for binary data")
 
     # Get binary data
     binary_cols = [col for col in ALL_INDICATORS if col in df.columns]
@@ -855,29 +787,25 @@ elif phase == "Phase 3: Clustering Models":
 
     # -------------------------------------------------------------------------
     if model_tab == "A. K-Modes":
-        st.subheader("Model A: K-Modes Clustering (Not K-Means!)")
+        st.subheader("Model A: K-Modes Clustering")
 
         st.info("""
-        **K-Modes** is a hard partitioning algorithm designed for categorical data.
-        It calculates the **Mode** (the most frequent answer) instead of the mean.
+        **K-Modes** partitions categorical data. Each cluster centre is the mode (most frequent value)
+        of each indicator rather than the mean.
         """)
 
-        with st.expander("Why NOT K-Means?", expanded=True):
+        with st.expander("Why not K-Means?", expanded=True):
             st.warning("""
-            **K-Means calculates the "Centroid" (average) of a cluster.**
+            **K-Means uses the mean of a cluster as its centre.**
 
-            **Example:** If Cluster 1 has 100 families, and 50 have a toilet and 50 don't,
-            the "Average Family" has **0.5 toilets**.
-
-            **The Problem:** "0.5 toilets" is physically impossible. It makes the cluster center uninterpretable.
+            If 50 of the 100 families in a cluster have a toilet and 50 do not, the centre has
+            **0.5 toilets**. That describes no actual household and makes the centre hard to interpret.
 
             ---
 
-            **Why K-Modes?**
-            - It calculates the **Mode** (the most frequent answer).
-            - If most families in Cluster 1 lack education, the "Center" of Cluster 1 will simply be "Lacks Education."
-            - This creates **real, interpretable archetypes**: *"This is the cluster of families who live in cities
-              but have no education."*
+            **K-Modes** uses the mode instead. If most families in a cluster lack education, the centre of
+            that cluster is "lacks education". Every centre is a real 0/1 profile, for example *families
+            who live in cities but have no education*.
             """)
 
         col1, col2 = st.columns([1, 2])
@@ -954,35 +882,33 @@ elif phase == "Phase 3: Clustering Models":
 
     # -------------------------------------------------------------------------
     elif model_tab == "B. Latent Class Analysis":
-        st.subheader("Model B: Latent Class Analysis (LCA) - The Probabilistic Approach")
+        st.subheader("Model B: Latent Class Analysis (LCA)")
 
         st.info("""
-        **Latent Class Analysis** is a probabilistic model that assumes there are hidden "classes"
-        of poverty causing the observed data. It is the **gold standard** for categorical survey data.
+        **Latent class analysis** is a probabilistic model: it assumes unobserved classes of poverty
+        generate the observed indicator responses. It is widely used for clustering categorical survey data.
         """)
 
-        with st.expander("The Doctor Analogy - Understanding LCA", expanded=True):
+        with st.expander("How LCA works", expanded=True):
             st.markdown("""
-            Think of this like a **doctor diagnosing a flu**. The doctor doesn't see "The Flu";
-            they see fever, cough, and fatigue.
+            A doctor never observes flu directly, only fever, cough and fatigue.
 
-            - **Symptoms** = Our Variables (Income < PGK, No Internet, etc.)
-            - **The Disease** = The Latent Class (e.g., "Hardcore Poor" vs. "Situational Poor")
+            - **Symptoms** = the observed indicators (income below PGK, no internet, ...)
+            - **Disease** = the latent class (e.g. hardcore poor vs. situational poor)
 
             ---
 
-            **Why LCA is Best for Zakat:**
+            **Why LCA suits zakat data:**
 
-            1. It gives us a **Probability of Membership**. It won't just say "You are Poor."
-               It will say "There is a 95% chance this household belongs to the Hardcore Poor group."
+            1. It gives each household a **probability of class membership**. Instead of a single label it
+               reports, for example, a 95% probability of belonging to the hardcore-poor class.
 
-            2. This helps with **Borderline Cases** (e.g., a family with 45% probability).
-               In Zakat, we often want to give the benefit of the doubt to these borderline cases;
-               LCA lets us see them.
+            2. Borderline households (e.g. 45%) become visible. Zakat practice often gives such cases the
+               benefit of the doubt, and LCA shows which households they are.
 
-            **Model:** P(Y) = Sum_k [pi_k * Product_j P(Y_j | C_k)]
+            **Model:** P(Y) = Σ_k π_k ∏_j P(Y_j | C_k)
 
-            Use BIC/AIC for model selection (lower = better).
+            Choose the number of classes by BIC/AIC (lower is better).
             """)
 
         col1, col2 = st.columns([1, 2])
@@ -1101,11 +1027,11 @@ elif phase == "Phase 3: Clustering Models":
         st.subheader("Model C: Hierarchical Clustering with MCA")
 
         st.info("""
-        **Methodology:**
-        1. Apply Multiple Correspondence Analysis (MCA) to project binary data into continuous space
-        2. Apply hierarchical agglomerative clustering on MCA components
+        **Method:**
+        1. Multiple correspondence analysis (MCA) maps the binary indicators to continuous coordinates
+        2. Agglomerative hierarchical clustering runs on the MCA components
 
-        This allows visualization of the "poverty hierarchy" and dendrogram interpretation.
+        The dendrogram shows how the poverty groups nest inside each other.
         """)
 
         col1, col2 = st.columns([1, 2])
@@ -1172,11 +1098,11 @@ elif phase == "Phase 3: Clustering Models":
 
     # -------------------------------------------------------------------------
     elif model_tab == "D. Model Comparison":
-        st.subheader("Model Comparison Dashboard")
+        st.subheader("Model Comparison")
 
         st.info("""
-        Compare all clustering solutions using internal validation metrics computed
-        with the appropriate distance metric (Jaccard for binary data).
+        Compares the clustering solutions on internal validation metrics, using Jaccard distance for
+        the binary data.
         """)
 
         # Check for available results
@@ -1252,19 +1178,19 @@ elif phase == "Phase 3: Clustering Models":
 
     # -------------------------------------------------------------------------
     elif model_tab == "E. AutoML Optimizer":
-        st.subheader("Zakat AutoML Engine - Genetic Algorithm Optimizer")
+        st.subheader("AutoML: Genetic Algorithm Search")
 
         st.info("""
-        **The Zakat AutoML Engine** uses a Genetic Algorithm (GA) to automatically discover
-        the optimal clustering configuration. Instead of manually testing different models,
-        K values, and feature subsets, the GA evolves toward the best solution.
+        **AutoML** uses a genetic algorithm (GA) to search for a good clustering configuration. The
+        model, the number of clusters and the feature subset are evolved together instead of being
+        tested one by one.
         """)
 
         with st.expander("How the Genetic Algorithm Works", expanded=True):
             st.markdown("""
-            #### The DNA of a Clustering Solution
+            #### Encoding
 
-            Each "individual" in the population is a complete clustering configuration encoded as:
+            Each individual in the population is one complete clustering configuration:
 
             | Gene | Description | Values |
             |------|-------------|--------|
@@ -1274,27 +1200,27 @@ elif phase == "Phase 3: Clustering Models":
 
             ---
 
-            #### The Zakat Effectiveness Score (ZES)
+            #### Zakat Effectiveness Score (ZES)
 
-            The fitness function measures how "good" a clustering is for Zakat distribution:
+            The fitness function:
 
             **ZES = w1*Silhouette_Jaccard + w2*Stability + w3*Balance + w4*MaqasidSeparation**
 
-            - **Silhouette (Jaccard):** Cluster quality using appropriate distance
-            - **Stability:** How consistent are clusters across bootstraps
-            - **Balance:** Penalize solutions with tiny or dominant clusters
-            - **Maqasid Separation:** Do clusters differentiate on Maqasid indicators?
+            - **Silhouette (Jaccard):** cluster separation under Jaccard distance
+            - **Stability:** agreement of the clusters across bootstrap samples
+            - **Balance:** penalty for very small or dominant clusters
+            - **Maqasid separation:** how far the clusters differ on the Maqasid indicators
 
             ---
 
-            #### Evolution Process
+            #### Procedure
 
-            1. **Initialize:** Create 50 random clustering configurations
-            2. **Evaluate:** Calculate ZES for each configuration
-            3. **Select:** Keep top 10 performers (elite selection)
-            4. **Crossover:** Combine genes from top performers
-            5. **Mutate:** Random changes to explore new configurations
-            6. **Repeat:** Run for 10-20 generations
+            1. **Initialise:** create 50 random configurations
+            2. **Evaluate:** compute the ZES of each
+            3. **Select:** keep the top 10 (elitism)
+            4. **Crossover:** combine genes from the top configurations
+            5. **Mutate:** apply random changes to explore new configurations
+            6. **Repeat** for 10-20 generations
             """)
 
         st.divider()
@@ -1540,7 +1466,7 @@ elif phase == "Phase 3: Clustering Models":
         # STREAMLIT UI - CONTROL ROOM
         # =================================================================
 
-        st.markdown("### Control Room")
+        st.markdown("### Settings")
 
         col1, col2, col3 = st.columns(3)
 
@@ -1584,7 +1510,7 @@ elif phase == "Phase 3: Clustering Models":
         run_automl = st.button("Start Evolution", type="primary", use_container_width=True)
 
         if run_automl:
-            st.markdown("### Live Evolution Dashboard")
+            st.markdown("### Live Progress")
 
             # Find Maqasid indices
             maqasid_cols = FEATURE_GROUPS.get('Maqasid Syariah', [])
@@ -1998,14 +1924,14 @@ elif phase == "Phase 3: Clustering Models":
             )
 
             progress_bar.progress(1.0)
-            status_header.success("### Evolution Complete!")
+            status_header.success("### Evolution complete")
 
             # =================================================================
             # RESULTS PANEL
             # =================================================================
 
             st.divider()
-            st.markdown("### Optimal Configuration Found")
+            st.markdown("### Best Configuration Found")
 
             if best_result and best_result[2]:
                 best_metrics = best_result[2]
@@ -2118,8 +2044,8 @@ elif phase == "Phase 3: Clustering Models":
                     st.plotly_chart(fig, use_container_width=True)
 
                     st.success("""
-                    **Results saved!** You can now proceed to Phase 4 (Validation) to validate
-                    this automatically optimized solution using Bootstrap Stability and Maqasid Profiling.
+                    **Results saved.** Continue to Phase 4 (Validation) to check this solution with bootstrap
+                    stability and Maqasid profiling.
                     """)
             else:
                 st.error("Evolution did not find a valid solution. Try adjusting parameters.")
@@ -2128,7 +2054,7 @@ elif phase == "Phase 3: Clustering Models":
 # PHASE 4: VALIDATION
 # =============================================================================
 elif phase == "Phase 4: Validation":
-    st.title("Phase 4: The 'Adl Check - Maqasid Syariah Validation")
+    st.title("Phase 4: Validation and Maqasid Profiling")
     st.caption("Checking cluster stability and validity before the results inform zakat distribution")
 
     # Get binary data
@@ -2137,32 +2063,31 @@ elif phase == "Phase 4: Validation":
     X_array = X_binary.values.astype(float)
 
     st.info("""
-    Our dataset uniquely includes **Maqasid Syariah** indicators:
-    *Pemeliharaan Agama* (Religion), *Nyawa* (Life), *Akal* (Intellect),
-    *Keturunan* (Lineage), *Harta* (Property).
+    The dataset includes **Maqasid Syariah** indicators:
+    *Pemeliharaan Agama* (religion), *Nyawa* (life), *Akal* (intellect),
+    *Keturunan* (lineage), *Harta* (property).
 
-    This phase validates the clusters and determines **tailored Zakat interventions**.
+    This phase checks the clusters and relates each one to a suitable form of zakat assistance.
     """)
 
     with st.expander("Why Maqasid Profiling Matters", expanded=False):
         st.markdown("""
-        **The Experiment: Supervised Profiling**
+        **Profiling procedure**
 
-        1. **Cluster Interpretation:** We look at "Cluster 1."
-        2. **Maqasid Check:** Does Cluster 1 suffer predominantly in *Nyawa* (Life/Health) and *Harta* (Wealth)?
-           - **Zakat Action:** This group needs immediate cash (*Wang Zakat*) and medical aid.
+        1. **Interpret each cluster**, starting with cluster 1.
+        2. **Maqasid check:** is cluster 1 mainly deprived on *Nyawa* (life/health) and *Harta* (wealth)?
+           - **Zakat action:** immediate cash (*wang zakat*) and medical aid.
 
-        3. **Maqasid Check:** Does Cluster 2 suffer predominantly in *Akal* (Intellect/Education) and *Keturunan* (Lineage/Social)?
-           - **Zakat Action:** Cash won't solve this long-term. This group needs *Bantuan Pendidikan* (Scholarships) or vocational training.
+        3. **Maqasid check:** is cluster 2 mainly deprived on *Akal* (intellect/education) and *Keturunan* (lineage/social)?
+           - **Zakat action:** cash alone will not solve this in the long term; *bantuan pendidikan* (scholarships) or vocational training fits better.
 
         ---
 
-        **Data-Based Reasoning:**
+        **Rationale**
 
-        If we ignore this distinction and just give cash to everyone, we fail the goal of Zakat,
-        which is to move them from *Mustahiq* (receiver) to *Muzakki* (payer).
-
-        By clustering based on the *type* of deprivation, we **tailor the intervention**.
+        Giving everyone cash ignores this distinction and works against a stated aim of zakat: moving
+        recipients from *mustahiq* (receiver) to *muzakki* (payer). Clustering on the type of deprivation
+        lets the intervention match the need.
         """)
 
     # Select model for validation
@@ -2197,17 +2122,17 @@ elif phase == "Phase 4: Validation":
         st.subheader("Bootstrap Stability Analysis")
 
         st.info("""
-        **Methodology:**
+        **Method:**
 
-        1. Resample data with replacement (bootstrap)
+        1. Resample households with replacement (bootstrap)
         2. Re-cluster each bootstrap sample
-        3. Compare to original using Adjusted Rand Index (ARI)
+        3. Compare with the original labels using the adjusted Rand index (ARI)
 
-        **Interpretation:**
-        - ARI > 0.9: Excellent stability
-        - ARI > 0.7: Good stability (publishable)
-        - ARI > 0.5: Fair stability
-        - ARI < 0.5: Poor stability
+        **Reading the mean ARI:**
+        - above 0.9: very stable
+        - 0.7 to 0.9: stable
+        - 0.5 to 0.7: moderately stable
+        - below 0.5: unstable
         """)
 
         col1, col2 = st.columns([1, 2])
@@ -2261,23 +2186,20 @@ elif phase == "Phase 4: Validation":
                     st.plotly_chart(fig, use_container_width=True)
 
                 if stability['is_stable']:
-                    st.success("Clusters are **STABLE** and suitable for publication.")
+                    st.success("Clusters are **stable** across bootstrap samples.")
                 else:
-                    st.warning("Clusters may be **UNSTABLE**. Consider alternative K or method.")
+                    st.warning("Clusters may be **unstable**. Try a different K or method.")
 
     # -------------------------------------------------------------------------
     elif validation_tab == "External Validation":
-        st.subheader("External Validation (Cramer's V)")
+        st.subheader("External Validation (Cramér's V)")
 
         st.info("""
-        **Methodology:**
+        **Method:** cross-tabulate the clusters with an external categorical variable (e.g. urban/rural stratum).
 
-        Cross-tabulate clusters with external categorical variables (e.g., Urban/Rural).
-
-        **Metrics:**
-        - Chi-Square: Statistical significance
-        - Cramer's V: Effect size (0.1 = small, 0.3 = medium, 0.5 = large)
-        - NMI: Information-theoretic measure
+        - **Chi-square:** whether the association is statistically significant
+        - **Cramér's V:** strength of the association (0.1 small, 0.3 medium, 0.5 large)
+        - **NMI:** normalized mutual information between the two labelings, from 0 to 1
         """)
 
         # Find categorical columns
@@ -2330,20 +2252,20 @@ elif phase == "Phase 4: Validation":
 
     # -------------------------------------------------------------------------
     elif validation_tab == "Cluster Profiles":
-        st.subheader("MPI Profile Heatmap - Faces of Poverty and Zakat Recommendations")
+        st.subheader("Cluster Profiles and Suggested Zakat Interventions")
 
         st.info("""
-        **Item Response Probabilities** show P(Deprived | Cluster).
-        **Relative Risk Ratios** compare cluster rates to population average.
+        **Item response probabilities** give P(deprived | cluster).
+        **Relative risk ratios** compare each cluster's deprivation rate with the sample average.
 
-        Based on the Maqasid Syariah framework, we identify **tailored Zakat interventions** for each cluster.
+        The Maqasid Syariah domains then suggest a zakat intervention for each cluster.
         """)
 
         with st.expander("Expected Poverty Archetypes and Interventions", expanded=False):
             st.markdown("""
             | Archetype | Maqasid Deficit | Recommended Zakat Intervention |
             |-----------|-----------------|--------------------------------|
-            | **Deeply Deprived** | All Maqasid | Immediate cash (*Wang Zakat*) + comprehensive support |
+            | **Deeply Deprived** | All Maqasid | Immediate cash (*Wang Zakat*) + support across domains |
             | **Infrastructure Poor** | *Nyawa* (Life), *Harta* (Wealth) | Housing assistance, utilities support |
             | **Digital Excluded** | *Akal* (Intellect) | ICT training, device provision |
             | **Education Deficit** | *Akal* (Intellect), *Keturunan* (Lineage) | *Bantuan Pendidikan* (Scholarships), vocational training |
@@ -2351,15 +2273,15 @@ elif phase == "Phase 4: Validation":
             """)
 
         st.markdown("""
-        **Viewing the heatmaps below:**
-        - **Red/Orange cells** = High deprivation probability (needs intervention)
-        - **White/Light cells** = Low deprivation probability (protected)
+        **Reading the heatmaps below:**
+        - **Red/orange cells:** high deprivation probability (candidate for intervention)
+        - **White/light cells:** low deprivation probability
 
         Expected archetypes:
-        1. **Deeply Deprived**: High across all indicators
-        2. **Infrastructure Poor**: High services deprivation, low income deprivation
-        3. **Digital Excluded**: Only technology indicators
-        4. **Near Average**: Close to population baseline
+        1. **Deeply Deprived**: high on all indicators
+        2. **Infrastructure Poor**: high on services, low on income
+        3. **Digital Excluded**: high only on the technology indicators
+        4. **Near Average**: close to the sample average
         """)
 
         # Calculate profiles
@@ -2565,25 +2487,24 @@ elif phase == "Final Report":
     st.header("6. Methodology Notes")
 
     st.markdown("""
-    **Key Methodological Decisions:**
+    **Main methodological choices:**
 
-    1. **Distance Metric:** Jaccard distance is used for all binary data analysis,
-       as it appropriately handles the asymmetric nature of deprivation indicators.
+    1. **Distance metric:** Jaccard distance for all binary data, because deprivation indicators
+       are asymmetric (a shared 1 says more than a shared 0).
 
-    2. **Correlation Analysis:** Tetrachoric correlation is used instead of Pearson
-       to account for the binary nature of the data.
+    2. **Correlation:** tetrachoric rather than Pearson correlation, because the indicators are binary.
 
-    3. **Model Selection:** BIC/AIC criteria for LCA, Silhouette (Jaccard) for
+    3. **Model selection:** BIC/AIC for LCA; silhouette with Jaccard distance for the
        distance-based methods.
 
-    4. **Validation:** Bootstrap stability analysis (ARI > 0.7 threshold) and
-       external validation with demographic variables.
+    4. **Validation:** bootstrap stability (mean ARI above 0.7) and external validation against
+       demographic variables.
 
     **Limitations:**
 
-    - Results depend on the selected number of clusters
-    - Bootstrap stability may vary with different random seeds
-    - External validation requires meaningful demographic variables
+    - Results depend on the chosen number of clusters
+    - Bootstrap stability can vary with the random seed
+    - External validation needs a relevant demographic variable
 
     **References:**
 
