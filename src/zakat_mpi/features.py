@@ -126,8 +126,9 @@ def perform_mca(df, columns=None, n_components=None):
     """
     Perform Multiple Correspondence Analysis (MCA) on categorical/binary data.
 
-    MCA is the appropriate dimensionality reduction technique for categorical
-    data, analogous to PCA for continuous data.
+    MCA is correspondence analysis of the indicator matrix, which has one 0/1
+    column per category of each variable (for a binary indicator: `name_0` and
+    `name_1`). It is the counterpart of PCA for categorical data.
 
     Args:
         df: DataFrame with categorical/binary columns
@@ -136,91 +137,65 @@ def perform_mca(df, columns=None, n_components=None):
 
     Returns:
         dict with:
-            - 'coordinates': Row coordinates in MCA space
-            - 'explained_inertia': Explained inertia per component
+            - 'coordinates': Row (household) principal coordinates
+            - 'explained_inertia': Share of the total inertia per component
             - 'total_inertia': Total inertia
-            - 'column_coordinates': Column (variable) coordinates
-            - 'eigenvalues': Eigenvalues
+            - 'column_coordinates': Category principal coordinates
+            - 'eigenvalues': Principal inertias (eigenvalues) per component
+            - 'n_components': Number of components returned
     """
     if columns is None:
         columns = df.columns.tolist()
 
     data = df[columns].copy()
+    for col in columns:
+        values = data[col]
+        if pd.api.types.is_float_dtype(values) and values.dropna().eq(values.dropna().round()).all():
+            values = values.astype("Int64")
+        data[col] = values.astype("category")
 
-    # Convert to binary indicator matrix (one-hot encoding)
+    # Indicator matrix: one column per observed category
     indicator_df = pd.get_dummies(data, prefix_sep='_')
     Z = indicator_df.values.astype(float)
 
-    n_rows, n_cols = Z.shape
-    n_categories = n_cols
-    n_variables = len(columns)
+    # Correspondence matrix and masses
+    P = Z / Z.sum()
+    row_masses = P.sum(axis=1)
+    col_masses = P.sum(axis=0)
 
-    # Row and column masses
-    total = Z.sum()
-    row_masses = Z.sum(axis=1) / total
-    col_masses = Z.sum(axis=0) / total
+    # Standardised residuals
+    r_inv_sqrt = 1.0 / np.sqrt(row_masses)
+    c_inv_sqrt = 1.0 / np.sqrt(col_masses)
+    S = r_inv_sqrt[:, None] * (P - np.outer(row_masses, col_masses)) * c_inv_sqrt[None, :]
 
-    # Expected frequencies under independence
-    expected = np.outer(row_masses, col_masses) * total
-
-    # Standardized residuals matrix
-    S = (Z - expected) / np.sqrt(expected + 1e-10)
-
-    # Weight matrices
-    Dr_inv_sqrt = np.diag(1.0 / np.sqrt(row_masses + 1e-10))
-    Dc_inv_sqrt = np.diag(1.0 / np.sqrt(col_masses + 1e-10))
-
-    # Weighted matrix for SVD
-    weighted_S = Dr_inv_sqrt @ S @ Dc_inv_sqrt / np.sqrt(total)
-
-    # SVD
-    try:
-        U, singular_values, Vt = np.linalg.svd(weighted_S, full_matrices=False)
-    except:
-        # Fallback for numerical issues
-        U, singular_values, Vt = np.linalg.svd(weighted_S + 1e-10, full_matrices=False)
-
-    # Eigenvalues (squared singular values)
+    U, singular_values, Vt = np.linalg.svd(S, full_matrices=False)
     eigenvalues = singular_values ** 2
 
-    # Total inertia
+    # At most J - Q non-trivial dimensions (J categories, Q variables)
+    max_dims = max(1, Z.shape[1] - len(columns))
+    eigenvalues = eigenvalues[:max_dims]
     total_inertia = eigenvalues.sum()
-
-    # Explained inertia
     explained_inertia = eigenvalues / total_inertia if total_inertia > 0 else eigenvalues
 
-    # Determine number of components
     if n_components is None:
-        n_components = min(n_variables - 1, 10, len(eigenvalues) - 1)
-    n_components = max(1, min(n_components, len(eigenvalues) - 1))
+        n_components = min(len(columns) - 1, 10)
+    n_components = max(1, min(n_components, max_dims))
 
-    # Row coordinates (principal coordinates)
-    row_coords = Dr_inv_sqrt @ U[:, 1:n_components+1] * singular_values[1:n_components+1]
+    sv = singular_values[:n_components]
+    row_coords = r_inv_sqrt[:, None] * U[:, :n_components] * sv
+    col_coords = c_inv_sqrt[:, None] * Vt[:n_components, :].T * sv
 
-    # Column coordinates
-    col_coords = Dc_inv_sqrt @ Vt[1:n_components+1, :].T * singular_values[1:n_components+1]
-
-    # Create DataFrames
     component_names = [f'Dim{i+1}' for i in range(n_components)]
 
-    row_coord_df = pd.DataFrame(
-        row_coords,
-        index=df.index,
-        columns=component_names
-    )
-
-    col_coord_df = pd.DataFrame(
-        col_coords,
-        index=indicator_df.columns,
-        columns=component_names
-    )
+    row_coord_df = pd.DataFrame(row_coords, index=df.index, columns=component_names)
+    col_coord_df = pd.DataFrame(col_coords, index=indicator_df.columns, columns=component_names)
 
     return {
         'coordinates': row_coord_df,
-        'explained_inertia': explained_inertia[1:n_components+1],
+        'explained_inertia': explained_inertia[:n_components],
         'total_inertia': total_inertia,
         'column_coordinates': col_coord_df,
-        'eigenvalues': eigenvalues[1:n_components+1],
+        'eigenvalues': eigenvalues[:n_components],
         'n_components': n_components
     }
 
