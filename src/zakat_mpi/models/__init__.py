@@ -5,7 +5,7 @@ This package provides a modular, extensible framework for clustering analysis.
 Each model follows a consistent interface defined by BaseClusterModel.
 
 Includes specialized models for binary/categorical data:
-- Latent Class Analysis (LCA) - probabilistic gold standard
+- Latent Class Analysis (LCA) - probabilistic, model-based
 - K-Modes with Jaccard distance - distance-based for categorical data
 - Hierarchical with Jaccard - agglomerative for binary data
 """

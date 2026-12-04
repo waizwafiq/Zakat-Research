@@ -5,7 +5,7 @@ Main Streamlit Application
 A modular data analysis and machine learning platform with
 clustering, statistical analysis, and model comparison capabilities.
 
-PhD-Level Methodology for MPI Binary Data:
+Analysis workflow for the MPI binary data:
 - Tetrachoric Correlation for binary collinearity
 - Multiple Correspondence Analysis (MCA) for dimensionality reduction
 - Latent Class Analysis (LCA) for probabilistic clustering
@@ -84,7 +84,7 @@ st.sidebar.divider()
 st.sidebar.caption(f"📁 Data: DATA MPI SPSS.sav")
 
 # Navigation (data is always loaded)
-# Following the PhD-level methodology from the data scientist's report:
+# Workflow:
 # 1. Preprocessing & Feature Engineering
 # 2. Core Clustering Methodologies
 # 3. Cluster Profiling ("Faces of Poverty")
@@ -1207,4 +1207,4 @@ elif section == "✓ Validation":
 # FOOTER
 # =============================================================================
 st.sidebar.divider()
-st.sidebar.caption("ZE-Workbench v3.0 | PhD-Level MPI Analysis")
+st.sidebar.caption("ZE-Workbench v3.0 | MPI Analysis")

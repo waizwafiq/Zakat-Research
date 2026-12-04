@@ -1,16 +1,14 @@
 """
-MPI PhD-Level Clustering Analysis
+MPI Clustering Analysis
 
-A rigorous experimental design and methodology for clustering binary/categorical
-deprivation data from the Multidimensional Poverty Index (MPI) survey.
+Experimental design for clustering binary/categorical deprivation data from
+the Multidimensional Poverty Index (MPI) survey.
 
-This page implements the four-phase methodology:
+The page follows four phases:
 - Phase 1: Data Audit & Mathematical Representation
 - Phase 2: Defining Similarity in Discrete Space
 - Phase 3: Experimental Models (K-Modes, LCA, HAC, Spectral)
 - Phase 4: Evaluation & Benchmarking Strategy
-
-Author: Data Science Team
 """
 
 import streamlit as st
@@ -48,7 +46,7 @@ from zakat_mpi.config import MPI_SURVEY_FILE
 # PAGE CONFIGURATION
 # =============================================================================
 st.set_page_config(
-    page_title="MPI PhD Analysis | ZE-Workbench",
+    page_title="MPI Clustering Analysis | ZE-Workbench",
     page_icon="🎓",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -150,8 +148,8 @@ ALL_INDICATORS_SHORT = [get_short_name(col) for col in ALL_INDICATORS]
 # =============================================================================
 # SIDEBAR NAVIGATION
 # =============================================================================
-st.sidebar.title("MPI PhD Analysis")
-st.sidebar.caption("Rigorous Clustering Methodology")
+st.sidebar.title("MPI Clustering Analysis")
+st.sidebar.caption("Clustering workflow for binary deprivation data")
 st.sidebar.divider()
 
 phase = st.sidebar.radio(
@@ -198,8 +196,8 @@ def silhouette_with_precomputed(X, labels, metric='jaccard'):
 # OVERVIEW PAGE
 # =============================================================================
 if phase == "Overview":
-    st.title("MPI PhD-Level Clustering Analysis")
-    st.caption("Rigorous Experimental Design for Zakat Eligibility Assessment")
+    st.title("MPI Clustering Analysis")
+    st.caption("Experimental design for zakat eligibility assessment")
 
     st.markdown("""
     ---
@@ -2131,7 +2129,7 @@ elif phase == "Phase 3: Clustering Models":
 # =============================================================================
 elif phase == "Phase 4: Validation":
     st.title("Phase 4: The 'Adl Check - Maqasid Syariah Validation")
-    st.caption("Ensuring justice in Zakat distribution through rigorous validation")
+    st.caption("Checking cluster stability and validity before the results inform zakat distribution")
 
     # Get binary data
     binary_cols = [col for col in ALL_INDICATORS if col in df.columns]
@@ -2430,7 +2428,7 @@ elif phase == "Phase 4: Validation":
 # =============================================================================
 elif phase == "Final Report":
     st.title("Final Analysis Report")
-    st.caption("Comprehensive summary of PhD-level MPI clustering analysis")
+    st.caption("Summary of the MPI clustering analysis")
 
     # Get binary data
     binary_cols = [col for col in ALL_INDICATORS if col in df.columns]
@@ -2598,5 +2596,5 @@ elif phase == "Final Report":
 # FOOTER
 # =============================================================================
 st.sidebar.divider()
-st.sidebar.caption("MPI PhD Analysis v1.0")
+st.sidebar.caption("MPI Clustering Analysis v1.0")
 st.sidebar.caption("ZE-Workbench")

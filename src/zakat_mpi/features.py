@@ -5,8 +5,6 @@ This module provides specialized analysis for binary/categorical survey data:
 - Tetrachoric Correlation Matrix
 - Multiple Correspondence Analysis (MCA)
 - Binary data utilities
-
-PhD-level methodology for poverty data analysis.
 """
 
 import numpy as np
