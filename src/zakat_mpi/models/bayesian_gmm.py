@@ -4,7 +4,7 @@ from typing import Dict, List, Any
 import numpy as np
 from sklearn.mixture import BayesianGaussianMixture
 
-from models.base import BaseClusterModel
+from zakat_mpi.models.base import BaseClusterModel
 
 
 class BayesianGMMModel(BaseClusterModel):

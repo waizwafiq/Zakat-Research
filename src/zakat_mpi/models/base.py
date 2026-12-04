@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 from typing import Dict, List, Any, Optional
 import numpy as np
 
-from utils.metrics import calculate_cluster_metrics
+from zakat_mpi.metrics import calculate_cluster_metrics
 
 
 class BaseClusterModel(ABC):

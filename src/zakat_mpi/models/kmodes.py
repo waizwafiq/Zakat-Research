@@ -12,7 +12,7 @@ For poverty/deprivation data, Jaccard distance is preferred because:
 
 import numpy as np
 from typing import Dict, List, Any, Optional
-from models.base import BaseClusterModel
+from zakat_mpi.models.base import BaseClusterModel
 
 
 class KModesModel(BaseClusterModel):

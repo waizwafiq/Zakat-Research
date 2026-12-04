@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zakat-mpi"
+version = "0.1.0"
+description = "Clustering of household deprivation (MPI) data for zakat eligibility analysis"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "pandas",
+    "scipy",
+    "scikit-learn",
+    "pyreadstat",
+    "streamlit",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

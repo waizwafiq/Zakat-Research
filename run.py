@@ -21,24 +21,25 @@ import plotly.express as px
 import plotly.graph_objects as go
 
 # Local imports
-from utils import download_df, get_variable_metadata, preprocess_features
-from utils.binary_analysis import (
+from zakat_mpi.dataset import download_df, get_variable_metadata
+from zakat_mpi.preprocessing import preprocess_features
+from zakat_mpi.features import (
     tetrachoric_correlation_matrix,
     identify_redundant_features,
     perform_mca,
     get_binary_columns,
     binarize_dataframe
 )
-from utils.cluster_profiling import (
+from zakat_mpi.profiling import (
     calculate_item_response_probabilities,
     calculate_relative_risk_ratios,
     generate_cluster_profiles
 )
-from utils.validation import (
+from zakat_mpi.validation import (
     bootstrap_stability_analysis,
     external_validation
 )
-from models import (
+from zakat_mpi.models import (
     get_model, ModelRunner, create_experiment_configs, LatentClassModel,
     ENABLED_MODEL_NAMES
 )

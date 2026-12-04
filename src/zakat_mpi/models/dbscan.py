@@ -4,7 +4,7 @@ from typing import Dict, List, Any
 import numpy as np
 from sklearn.cluster import DBSCAN
 
-from models.base import BaseClusterModel
+from zakat_mpi.models.base import BaseClusterModel
 
 
 class DBSCANModel(BaseClusterModel):

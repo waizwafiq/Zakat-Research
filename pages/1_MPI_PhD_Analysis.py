@@ -30,23 +30,23 @@ import sys
 # Add parent directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from utils.binary_analysis import (
+from zakat_mpi.features import (
     tetrachoric_correlation_matrix,
     identify_redundant_features,
     perform_mca,
     get_binary_columns,
     binarize_dataframe
 )
-from utils.cluster_profiling import (
+from zakat_mpi.profiling import (
     calculate_item_response_probabilities,
     calculate_relative_risk_ratios,
     generate_cluster_profiles
 )
-from utils.validation import (
+from zakat_mpi.validation import (
     bootstrap_stability_analysis,
     external_validation
 )
-from models import LatentClassModel, KModesModel, HierarchicalJaccardModel
+from zakat_mpi.models import LatentClassModel, KModesModel, HierarchicalJaccardModel
 
 # =============================================================================
 # PAGE CONFIGURATION

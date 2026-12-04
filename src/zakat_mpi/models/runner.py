@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from concurrent.futures import ThreadPoolExecutor
 import time
 
-from models.base import BaseClusterModel
+from zakat_mpi.models.base import BaseClusterModel
 
 
 @dataclass
@@ -67,7 +67,7 @@ class ModelRunner:
             metrics = model.get_metrics(X, labels)
             
             # Store readable name
-            from models import MODEL_NAMES
+            from zakat_mpi.models import MODEL_NAMES
             readable_name = MODEL_NAMES.get(model.name.lower().replace(" ", "_"), model.name)
             if 'kmeans' in model.name.lower(): readable_name = 'K-Means' # Fallback normalization
             if 'hierarchical' in model.name.lower(): readable_name = 'Hierarchical'
@@ -106,7 +106,7 @@ class ModelRunner:
         Returns:
             DataFrame of results
         """
-        from models import get_model
+        from zakat_mpi.models import get_model
         
         results = []
         

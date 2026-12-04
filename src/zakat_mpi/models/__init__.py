@@ -10,18 +10,18 @@ Includes specialized models for binary/categorical data:
 - Hierarchical with Jaccard - agglomerative for binary data
 """
 
-from models.base import BaseClusterModel
-from models.kmeans import KMeansModel
-from models.hierarchical import HierarchicalModel
-from models.dbscan import DBSCANModel
-from models.gaussian_mixture import GaussianMixtureModel
-from models.optics import OPTICSModel
-from models.spectral import SpectralModel
-from models.affinity_propagation import AffinityPropagationModel
-from models.bayesian_gmm import BayesianGMMModel
-from models.latent_class import LatentClassModel
-from models.kmodes import KModesModel, HierarchicalJaccardModel
-from models.runner import ModelRunner, ExperimentResult, create_experiment_configs
+from zakat_mpi.models.base import BaseClusterModel
+from zakat_mpi.models.kmeans import KMeansModel
+from zakat_mpi.models.hierarchical import HierarchicalModel
+from zakat_mpi.models.dbscan import DBSCANModel
+from zakat_mpi.models.gaussian_mixture import GaussianMixtureModel
+from zakat_mpi.models.optics import OPTICSModel
+from zakat_mpi.models.spectral import SpectralModel
+from zakat_mpi.models.affinity_propagation import AffinityPropagationModel
+from zakat_mpi.models.bayesian_gmm import BayesianGMMModel
+from zakat_mpi.models.latent_class import LatentClassModel
+from zakat_mpi.models.kmodes import KModesModel, HierarchicalJaccardModel
+from zakat_mpi.models.runner import ModelRunner, ExperimentResult, create_experiment_configs
 
 # Model registry for easy access
 MODEL_REGISTRY = {
