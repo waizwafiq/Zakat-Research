@@ -23,8 +23,9 @@ def bootstrap_stability_analysis(X: np.ndarray, clustering_func: Callable,
     """
     Perform Bootstrap Stability Analysis on clustering.
 
-    Resamples the dataset n_bootstrap times and measures the Adjusted Rand Index
-    between the original clusters and the bootstrap clusters.
+    Draws n_bootstrap subsamples of the households (without replacement, so no
+    household is counted twice) and measures the Adjusted Rand Index between the
+    original clusters and the clusters fitted on each subsample.
 
     Stable clusters should have ARI > 0.7 across bootstrap samples.
 
@@ -33,7 +34,7 @@ def bootstrap_stability_analysis(X: np.ndarray, clustering_func: Callable,
         clustering_func: Function that takes X and returns labels
                         e.g., lambda x: model.fit_predict(x)
         n_bootstrap: Number of bootstrap iterations (default: 100)
-        sample_ratio: Proportion of data to sample (default: 0.8)
+        sample_ratio: Proportion of households in each subsample (default: 0.8)
         random_state: Random seed for reproducibility
 
     Returns:
@@ -58,7 +59,7 @@ def bootstrap_stability_analysis(X: np.ndarray, clustering_func: Callable,
 
     for i in range(n_bootstrap):
         # Bootstrap sample
-        indices = rng.choice(n_samples, size=sample_size, replace=True)
+        indices = rng.choice(n_samples, size=sample_size, replace=False)
         X_bootstrap = X[indices]
 
         try:
