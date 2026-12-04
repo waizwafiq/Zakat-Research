@@ -122,6 +122,26 @@ def identify_redundant_features(corr_matrix, threshold=0.9):
     return redundant
 
 
+def drop_redundant(binary_df, corr_matrix, threshold=0.9):
+    """
+    Drop one indicator from each redundant pair: the one with the lower variance.
+
+    Args:
+        binary_df: DataFrame of 0/1 indicators
+        corr_matrix: Tetrachoric correlation matrix of those indicators
+        threshold: Absolute correlation above which a pair is redundant
+
+    Returns:
+        tuple: (kept columns, dropped columns, redundant pairs)
+    """
+    pairs = identify_redundant_features(corr_matrix, threshold=threshold)
+    dropped = set()
+    for var1, var2, _ in pairs:
+        dropped.add(var2 if binary_df[var1].var() >= binary_df[var2].var() else var1)
+    kept = [col for col in corr_matrix.columns if col not in dropped]
+    return kept, [col for col in corr_matrix.columns if col in dropped], pairs
+
+
 def perform_mca(df, columns=None, n_components=None):
     """
     Perform Multiple Correspondence Analysis (MCA) on categorical/binary data.

@@ -244,6 +244,27 @@ def _generate_cluster_description(cluster_name: str, irp: pd.Series,
     return f"{archetype}: " + " ".join(description_parts)
 
 
+def flag_elevated(relative_risks: pd.DataFrame, deprived_counts: pd.DataFrame,
+                  rr_threshold: float = 1.5, min_count: int = 5) -> pd.DataFrame:
+    """
+    Mark where a cluster is deprived well above the sample rate on an indicator.
+
+    A relative risk is only flagged when at least `min_count` households of the cluster
+    are deprived on the indicator, so a ratio built on one or two households does not
+    define a cluster or drive an intervention.
+
+    Args:
+        relative_risks: Clusters x indicators relative risk ratios
+        deprived_counts: Clusters x indicators number of deprived households
+        rr_threshold: Relative risk at or above which an indicator is flagged
+        min_count: Minimum number of deprived households in the cluster
+
+    Returns:
+        Boolean DataFrame of the same shape
+    """
+    return (relative_risks >= rr_threshold) & (deprived_counts >= min_count)
+
+
 def identify_poverty_archetypes(profiles: Dict, feature_groups: Optional[Dict] = None) -> Dict:
     """
     Identify poverty archetypes based on cluster profiles.
