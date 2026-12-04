@@ -9,9 +9,8 @@ This module provides specialized analysis for binary/categorical survey data:
 
 import numpy as np
 import pandas as pd
-from scipy import stats
+from scipy import integrate, stats
 from scipy.optimize import brentq
-import warnings
 
 
 def calculate_tetrachoric_correlation(x, y):
@@ -20,6 +19,11 @@ def calculate_tetrachoric_correlation(x, y):
 
     Tetrachoric correlation estimates the Pearson correlation between
     two latent continuous variables that underlie the observed binary data.
+    It is the rho at which a standard bivariate normal, cut at thresholds
+    matching the observed margins, gives the observed share of (1, 1) pairs.
+    That share is computed exactly with Plackett's identity:
+
+        P(X > h, Y > k; rho) = P(X > h) P(Y > k) + integral_0^rho phi2(h, k; r) dr
 
     Args:
         x: Binary array (0/1)
@@ -28,70 +32,42 @@ def calculate_tetrachoric_correlation(x, y):
     Returns:
         float: Tetrachoric correlation coefficient
     """
-    # Create 2x2 contingency table
-    x = np.asarray(x).flatten()
-    y = np.asarray(y).flatten()
+    x = (np.asarray(x).flatten() > 0).astype(int)
+    y = (np.asarray(y).flatten() > 0).astype(int)
 
-    # Ensure binary
-    x = (x > 0).astype(int)
-    y = (y > 0).astype(int)
+    # 2x2 table
+    a = np.sum((x == 1) & (y == 1))  # both deprived
+    b = np.sum((x == 1) & (y == 0))
+    c = np.sum((x == 0) & (y == 1))
+    d = np.sum((x == 0) & (y == 0))
 
-    # Count frequencies
-    n = len(x)
-    a = np.sum((x == 1) & (y == 1))  # Both 1
-    b = np.sum((x == 1) & (y == 0))  # x=1, y=0
-    c = np.sum((x == 0) & (y == 1))  # x=0, y=1
-    d = np.sum((x == 0) & (y == 0))  # Both 0
-
-    # Edge cases
-    if a == 0 or b == 0 or c == 0 or d == 0:
-        # Add small constant for continuity correction
+    # Continuity correction when a cell is empty
+    if min(a, b, c, d) == 0:
         a, b, c, d = a + 0.5, b + 0.5, c + 0.5, d + 0.5
 
     total = a + b + c + d
+    p1 = (a + b) / total   # P(X = 1)
+    p2 = (a + c) / total   # P(Y = 1)
+    p11 = a / total        # P(X = 1, Y = 1)
 
-    # Calculate marginal proportions
-    p1 = (a + b) / total  # P(X=1)
-    p2 = (a + c) / total  # P(Y=1)
+    # Thresholds of the latent standard normals
+    h = stats.norm.ppf(1 - p1)
+    k = stats.norm.ppf(1 - p2)
 
-    # Thresholds for underlying normal distributions
-    try:
-        h = stats.norm.ppf(1 - p1)
-        k = stats.norm.ppf(1 - p2)
-    except:
-        return 0.0
+    def density(r):
+        one_minus = 1.0 - r * r
+        return np.exp(-(h * h - 2 * r * h * k + k * k) / (2 * one_minus)) / (2 * np.pi * np.sqrt(one_minus))
 
-    # Cell proportion
-    p11 = a / total  # P(X=1, Y=1)
-
-    # Objective function: find rho such that bivariate normal CDF matches observed proportion
     def objective(rho):
-        if abs(rho) >= 1:
-            return float('inf')
-        try:
-            # Use approximation for bivariate normal integral
-            from scipy.stats import mvn
-            lower = np.array([h, k])
-            upper = np.array([np.inf, np.inf])
-            cov = np.array([[1, rho], [rho, 1]])
-            prob, _ = mvn.mvnun(lower, upper, np.zeros(2), cov)
-            return prob - p11
-        except:
-            # Fallback: use cosine approximation
-            cos_val = np.cos(np.pi * (1 - p11) / (p1 * p2 + (1-p1)*(1-p2) + 0.001))
-            return rho - cos_val
+        return p1 * p2 + integrate.quad(density, 0.0, rho)[0] - p11
 
-    # Try to find root
-    try:
-        rho = brentq(objective, -0.999, 0.999)
-    except:
-        # Fallback: Digby's approximation
-        odds_ratio = (a * d) / (b * c + 0.001)
-        c_val = odds_ratio ** 0.25
-        rho = (c_val - 1) / (c_val + 1)
-        rho = np.clip(rho, -1, 1)
-
-    return rho
+    lo, hi = -0.9999, 0.9999
+    f_lo, f_hi = objective(lo), objective(hi)
+    if f_lo >= 0:
+        return lo
+    if f_hi <= 0:
+        return hi
+    return float(brentq(objective, lo, hi, xtol=1e-8))
 
 
 def tetrachoric_correlation_matrix(df, columns=None):
