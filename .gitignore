@@ -1,4 +1,22 @@
-.venv
-.claude
-__pycache__
+# Environments
+.venv/
+venv/
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Streamlit
+.streamlit/secrets.toml
+
+# OS / editors
 .DS_Store
+.vscode/
+.idea/
