@@ -1124,7 +1124,7 @@ elif section == "✓ Validation":
                 # Visualization
                 ct_pct = ext_val['crosstab_pct']
                 fig = px.bar(
-                    ct_pct.reset_index().melt(id_vars='Cluster'),
+                    ct_pct.reset_index().melt(id_vars='Cluster', var_name='variable'),
                     x='Cluster',
                     y='value',
                     color='variable',
