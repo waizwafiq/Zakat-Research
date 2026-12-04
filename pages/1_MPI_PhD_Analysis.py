@@ -47,6 +47,7 @@ from zakat_mpi.validation import (
     external_validation
 )
 from zakat_mpi.models import LatentClassModel, KModesModel, HierarchicalJaccardModel
+from zakat_mpi.config import MPI_SURVEY_FILE
 
 # =============================================================================
 # PAGE CONFIGURATION
@@ -61,7 +62,7 @@ st.set_page_config(
 # =============================================================================
 # DATA LOADING
 # =============================================================================
-DATA_FILE = Path(__file__).parent.parent / "data" / "DATA MPI SPSS.sav"
+DATA_FILE = MPI_SURVEY_FILE
 
 @st.cache_data
 def load_mpi_data():
@@ -2542,7 +2543,7 @@ elif phase == "Final Report":
                 st.download_button(
                     "Download Data with Clusters",
                     export_df.to_csv(index=False).encode('utf-8'),
-                    "MPI_Clustering_Results.csv",
+                    "cluster_assignments.csv",
                     "text/csv"
                 )
 
@@ -2551,7 +2552,7 @@ elif phase == "Final Report":
                 st.download_button(
                     "Download Item Response Probabilities",
                     irp.to_csv().encode('utf-8'),
-                    "Cluster_Item_Response_Probabilities.csv",
+                    "item_response_probabilities.csv",
                     "text/csv"
                 )
 
@@ -2561,7 +2562,7 @@ elif phase == "Final Report":
                 st.download_button(
                     "Download Relative Risk Ratios",
                     rr.to_csv().encode('utf-8'),
-                    "Cluster_Relative_Risk_Ratios.csv",
+                    "relative_risk_ratios.csv",
                     "text/csv"
                 )
     else:

@@ -43,11 +43,8 @@ from zakat_mpi.models import (
     get_model, ModelRunner, create_experiment_configs, LatentClassModel,
     ENABLED_MODEL_NAMES
 )
+from zakat_mpi.config import MPI_SURVEY_FILE as DATA_FILE
 import pyreadstat
-from pathlib import Path
-
-# Data file path
-DATA_FILE = Path(__file__).parent / "data" / "DATA MPI SPSS.sav"
 
 # =============================================================================
 # PAGE CONFIG
@@ -147,7 +144,7 @@ else:
 
 # Data should always be loaded now, but keep a fallback just in case
 if st.session_state.data is None:
-    st.error("Failed to load data file. Please check that 'data/DATA MPI SPSS.sav' exists.")
+    st.error("Failed to load data file. Please check that 'data/raw/DATA MPI SPSS.sav' exists.")
     st.stop()
 
 # Get working copy of data
