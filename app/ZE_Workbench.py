@@ -354,8 +354,8 @@ elif section == "📊 Clustering":
     st.sidebar.divider()
     st.sidebar.subheader("Feature Selection")
 
-    # Filter out likely ID columns
-    likely_ids = [c for c in df.columns if df[c].nunique() == len(df)]
+    # Filter out likely ID columns (near-unique, so a duplicated ID is still caught)
+    likely_ids = [c for c in df.columns if df[c].nunique() >= 0.95 * len(df)]
     default_features = [c for c in df.columns if c not in likely_ids]
 
     features = st.sidebar.multiselect(
