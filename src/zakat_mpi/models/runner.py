@@ -106,10 +106,10 @@ class ModelRunner:
         Returns:
             DataFrame of results
         """
-        from zakat_mpi.models import get_model
-        
+        from zakat_mpi.models import MODEL_NAMES, get_model
+
         results = []
-        
+
         # Sequential execution for stability (Streamlit + Threads can be tricky)
         for config in configs:
             model_key = config.pop('model')
@@ -117,6 +117,7 @@ class ModelRunner:
                 model = get_model(model_key)
                 model.set_params(**config)
                 result = self.run_single(model, X)
+                result.model_name = MODEL_NAMES.get(model_key, result.model_name)
                 results.append(result)
             except Exception as e:
                 print(f"Error in batch run for {model_key}: {e}")
@@ -158,18 +159,33 @@ def create_experiment_configs(
     Helper to create experiment configurations.
 
     Args:
-        models: List of model keys ('kmeans', 'hierarchical', etc.)
+        models: List of model keys from MODEL_REGISTRY ('latent_class', 'kmodes', etc.)
         k_range: Range of k values
         dbscan_eps_range: Epsilon values for DBSCAN
         dbscan_min_samples_range: Min samples values for DBSCAN
 
     Returns:
         List of config dicts for run_batch
+
+    Raises:
+        ValueError: if a model key has no configuration rule
     """
     configs = []
 
     for model in models:
-        if model == 'kmeans':
+        if model == 'latent_class':
+            for k in k_range:
+                configs.append({'model': 'latent_class', 'n_classes': k})
+
+        elif model == 'kmodes':
+            for k in k_range:
+                configs.append({'model': 'kmodes', 'n_clusters': k})
+
+        elif model == 'hierarchical_jaccard':
+            for k in k_range:
+                configs.append({'model': 'hierarchical_jaccard', 'n_clusters': k})
+
+        elif model == 'kmeans':
             for k in k_range:
                 configs.append({'model': 'kmeans', 'n_clusters': k})
 
@@ -222,5 +238,8 @@ def create_experiment_configs(
                     'model': 'bayesian_gmm',
                     'n_components': n_comp
                 })
+
+        else:
+            raise ValueError(f"No experiment configuration defined for model '{model}'")
 
     return configs

@@ -603,14 +603,19 @@ elif section == "📊 Clustering":
                 st.success(f"Completed {len(results_df)} experiments!")
 
                 # Show summary
-                valid_count = results_df['Valid'].sum() if 'Valid' in results_df.columns else len(results_df)
+                valid_count = int(results_df['Valid'].sum()) if 'Valid' in results_df.columns else 0
 
                 st.metric("Valid Results", f"{valid_count}/{len(results_df)}")
 
                 # Best results preview
                 st.subheader("Top 5 Results (by Silhouette)")
-                top5 = results_df[results_df['Valid']].head(5)
-                st.dataframe(top5, use_container_width=True, hide_index=True)
+                if valid_count:
+                    top5 = (results_df[results_df['Valid']]
+                            .sort_values('Silhouette', ascending=False)
+                            .head(5))
+                    st.dataframe(top5, use_container_width=True, hide_index=True)
+                else:
+                    st.warning("None of the experiments produced a valid clustering.")
 
             elif st.session_state.experiment_results:
                 st.info("Previous experiment results available. Go to 'Model Comparison' to view.")
@@ -621,11 +626,10 @@ elif section == "📊 Clustering":
     elif page == "Model Comparison":
         st.title("Results Comparison")
 
-        if 'experiment_results_df' not in st.session_state or st.session_state.experiment_results_df is None:
+        results_df = st.session_state.get('experiment_results_df')
+        if results_df is None or results_df.empty:
             st.warning("No experiment results yet. Run a batch experiment first.")
             st.stop()
-
-        results_df = st.session_state.experiment_results_df
 
         # Filters
         col1, col2, col3 = st.columns(3)
